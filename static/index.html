@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vitals Predictor</title>
+    <style>
+      body { font-family: system-ui, Arial, sans-serif; margin: 2rem; max-width: 900px; }
+      form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      label { display: flex; flex-direction: column; font-size: 14px; }
+      input, select { padding: 8px; font-size: 14px; }
+      .full { grid-column: 1 / -1; }
+      .btn { padding: 10px 16px; font-weight: 600; cursor: pointer; }
+      .card { border: 1px solid #ddd; padding: 12px; border-radius: 8px; margin-top: 16px; }
+      .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      h1 { margin-bottom: 0.5rem; }
+      small { color: #666; }
+    </style>
+  </head>
+  <body>
+    <h1>Vitals Predictor</h1>
+    <small>Local API at <code>/predict</code>. Fill fields and predict.</small>
+
+    <div class="card">
+      <form id="predict-form">
+        <label>Age<input type="number" step="1" id="age" required /></label>
+        <label>Gender<select id="gender"><option>Male</option><option>Female</option><option>Other</option></select></label>
+        <label>Diabetic<select id="diabetic"><option value="false">No</option><option value="true">Yes</option></select></label>
+
+        <label>Weight (kg)<input type="number" step="0.1" id="weight_kg" required /></label>
+        <label>Height (m)<input type="number" step="0.01" id="height_m" required /></label>
+        <label>Body Temperature (°C)<input type="number" step="0.1" id="body_temperature" required /></label>
+
+        <label>Systolic BP<input type="number" step="1" id="systolic_blood_pressure" required /></label>
+        <label>Diastolic BP<input type="number" step="1" id="diastolic_blood_pressure" required /></label>
+        <label>Sleep Hours<input type="number" step="0.1" id="sleep_hours" required /></label>
+
+        <label>Meal Minutes Ago<input type="number" step="1" id="meal_mins_ago" required /></label>
+        <label>Meal Type<select id="meal_type"><option>none</option><option>light</option><option>normal</option><option>heavy</option></select></label>
+        <label>Activity Level<select id="activity_level"><option>sedentary</option><option>light</option><option>moderate</option><option>vigorous</option></select></label>
+
+        <label class="full">Stress Level<select id="stress_level"><option>low</option><option>medium</option><option>high</option></select></label>
+
+        <button class="btn full" type="submit">Predict</button>
+      </form>
+    </div>
+
+    <div class="card" id="result" style="display:none;">
+      <h3>Prediction</h3>
+      <div class="row">
+        <div><strong>Heart Rate:</strong> <span id="hr"></span> bpm</div>
+        <div><strong>SpO₂:</strong> <span id="spo2"></span> %</div>
+        <div><strong>Glucose:</strong> <span id="glucose"></span> mg/dL</div>
+      </div>
+      <h4>Derived</h4>
+      <div class="row">
+        <div><strong>BMI:</strong> <span id="bmi"></span></div>
+        <div><strong>MAP:</strong> <span id="map"></span></div>
+        <div><strong>Pulse Pressure:</strong> <span id="pp"></span></div>
+      </div>
+      <div class="row">
+        <div><strong>HRV:</strong> <span id="hrv"></span></div>
+        <div><strong>Risk:</strong> <span id="risk"></span></div>
+      </div>
+    </div>
+
+    <script>
+      const form = document.getElementById('predict-form');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          age: Number(document.getElementById('age').value),
+          gender: document.getElementById('gender').value,
+          weight_kg: Number(document.getElementById('weight_kg').value),
+          height_m: Number(document.getElementById('height_m').value),
+          body_temperature: Number(document.getElementById('body_temperature').value),
+          systolic_blood_pressure: Number(document.getElementById('systolic_blood_pressure').value),
+          diastolic_blood_pressure: Number(document.getElementById('diastolic_blood_pressure').value),
+          sleep_hours: Number(document.getElementById('sleep_hours').value),
+          meal_mins_ago: Number(document.getElementById('meal_mins_ago').value),
+          meal_type: document.getElementById('meal_type').value,
+          activity_level: document.getElementById('activity_level').value,
+          stress_level: document.getElementById('stress_level').value,
+          diabetic: document.getElementById('diabetic').value === 'true'
+        };
+        try {
+          const res = await fetch('/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const text = await res.text();
+          if (!res.ok) {
+            console.error('Predict error', res.status, text);
+            alert('Prediction failed: ' + res.status + '\n' + text);
+            return;
+          }
+          const data = JSON.parse(text);
+          document.getElementById('result').style.display = 'block';
+          document.getElementById('hr').textContent = Number(data.predicted_heart_rate_bpm).toFixed(1);
+          document.getElementById('spo2').textContent = Number(data.predicted_spo2_percent).toFixed(1);
+          document.getElementById('glucose').textContent = Number(data.predicted_glucose_mg_dl).toFixed(1);
+          document.getElementById('bmi').textContent = Number(data.derived_bmi).toFixed(2);
+          document.getElementById('map').textContent = Number(data.derived_map).toFixed(1);
+          document.getElementById('pp').textContent = Number(data.derived_pulse_pressure).toFixed(1);
+          document.getElementById('hrv').textContent = Number(data.derived_hrv).toFixed(1);
+          document.getElementById('risk').textContent = data.risk_category;
+        } catch (err) {
+          console.error('Predict exception', err);
+          alert('Prediction error: ' + (err && err.message ? err.message : err));
+        }
+      });
+    </script>
+  </body>
+  </html>
+
